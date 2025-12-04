@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campus Voting Login</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: linear-gradient(135deg, #007bff, #6c63ff);
+      margin: 0;
+    }
+    .login-box {
+      background: white;
+      padding: 40px 30px;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+      width: 320px;
+      text-align: center;
+    }
+    h2 {
+      margin-bottom: 25px;
+      color: #333;
+    }
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 10px 0 15px 0;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    button {
+      width: 100%;
+      padding: 10px;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 15px;
+      transition: background 0.3s ease;
+    }
+    button:hover {
+      background-color: #0056b3;
+    }
+    .error {
+      color: red;
+      font-size: 13px;
+      margin-bottom: 10px;
+      height: 16px;
+    }
+  </style>
+</head>
+<body>
+  
+  <div class="login-box">
+    <h2>Campus Voting Login</h2>
+    <input type="email" id="email" placeholder="Enter your VIT email" />
+    <div id="errorMsg" class="error"></div>
+    <button onclick="loginUser()">Login</button>
+  </div>
+
+  <script>
+    function loginUser() {
+      const email = document.getElementById("email").value.trim();
+      const errorMsg = document.getElementById("errorMsg");
+
+      // Simple email check
+      if (!email) {
+        errorMsg.textContent = "Email cannot be empty.";
+        return;
+      }
+
+      // Must end with @vitstudent.ac.in
+      if (!email.endsWith("@vitstudent.ac.in")) {
+        errorMsg.textContent = "Only VIT student emails are allowed.";
+        return;
+      }
+
+      // Store in session
+      sessionStorage.setItem("userEmail", email);
+
+      // Redirect to voting page
+      window.location.href = "voting.html";
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Campus Voting</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f2f5;
+      text-align: center;
+      margin: 0;
+      padding: 30px;
+    }
+    h2 { color: #333; }
+    .event {
+      background: white;
+      border: 1px solid #ccc;
+      padding: 20px;
+      margin: 20px auto;
+      width: 60%;
+      max-width: 500px;
+      border-radius: 10px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+      text-align: left;
+    }
+    .event h3 { margin-top: 0; color: #007bff; }
+    label { display: block; margin: 8px 0; }
+    .submit-btn {
+      background-color: #007bff;
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 15px;
+      margin-top: 20px;
+    }
+    .submit-btn:hover { background-color: #0056b3; }
+    .submit-btn:disabled { background-color: #ccc; cursor: not-allowed; }
+    .logout {
+      background-color: #ff4d4d;
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 15px;
+      margin-top: 20px;
+    }
+    .hidden { display: none; }
+    .blink { animation: blink 0.3s steps(2, start) 3; }
+    @keyframes blink { to { visibility: hidden; } }
+  </style>
+</head>
+<body>
+  <h2>Campus Event Voting</h2>
+  <div id="events">Checking your voting status...</div>
+  <button id="submitBtn" class="submit-btn hidden" onclick="submitVotes()">Submit All Votes</button>
+  <button id="logoutBtn" class="logout hidden" onclick="logout()">Logout</button>
+
+  <script>
+    const apiBase = "https://lxznmec7cl.execute-api.ap-south-1.amazonaws.com";
+
+    // FIX: use consistent key for email
+    const email = sessionStorage.getItem("userEmail");
+    const user_id = email; // use email as unique ID
+
+    if (!email) {
+      alert("Please log in first!");
+      window.location.href = "index.html";
+    }
+
+    let selectedVotes = {};
+    let alreadySubmitted = false;
+    let totalEvents = 0;
+
+    // Step 1: Check if user has already voted
+    async function checkVoteStatus(user_id) {
+  try {
+    console.log("🔍 Checking vote status for:", user_id);
+    const res = await fetch(`${apiBase}/check?user_id=${encodeURIComponent(user_id)}`);
+    console.log("🛰️ Response status:", res.status);
+
+    const data = await res.json();
+    console.log("📦 Response data:", data);
+
+    if (data.hasVoted) {
+      alert("You have already voted. Redirecting...");
+      logout();
+      return false;
+    }
+
+    return true;
+  } catch (err) {
+    console.error("❌ Error checking vote status:", err);
+    alert("Error checking vote status. Please try again later.");
+    return false;
+  }
+}
+
+    // Step 2: Load events (only if not voted)
+    async function loadEvents() {
+      const container = document.getElementById("events");
+      const submitBtn = document.getElementById("submitBtn");
+
+      try {
+        const res = await fetch(`${apiBase}/events`);
+        const data = await res.json();
+        const events = data.Items || data;
+
+        if (!events || events.length === 0) {
+          container.innerHTML = "<p>No events available right now.</p>";
+          submitBtn.classList.add("hidden");
+          return;
+        }
+
+        totalEvents = events.length;
+
+        container.innerHTML = events.map(event => `
+          <div class="event">
+            <h3>${event.event_name}</h3>
+            ${event.options.map(opt => `
+              <label>
+                <input type="radio" name="${event.event_id}" value="${opt}" onchange="selectVote('${event.event_id}', '${opt}')">
+                ${opt}
+              </label>
+            `).join("")}
+          </div>
+        `).join("");
+
+        submitBtn.classList.remove("hidden");
+      } catch (err) {
+        container.innerHTML = "<p>Error loading events.</p>";
+        console.error("Error loading events:", err);
+      }
+    }
+
+    function selectVote(event_id, option) {
+      selectedVotes[event_id] = option;
+    }
+
+    async function submitVotes() {
+  if (alreadySubmitted) return;
+
+  const eventsVoted = Object.keys(selectedVotes);
+  if (eventsVoted.length < totalEvents) {
+    alert("Please vote for all events before submitting.");
+    return;
+  }
+
+  const submitBtn = document.getElementById("submitBtn");
+  const eventsDiv = document.getElementById("events");
+  const logoutBtn = document.getElementById("logoutBtn");
+
+  submitBtn.classList.add("blink");
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Submitting...";
+
+  // Prepare votes array to match Lambda's expected format
+  const votesArray = eventsVoted.map(event_id => ({
+    event_id,
+    option: selectedVotes[event_id]
+  }));
+
+  try {
+    const res = await fetch(`${apiBase}/vote`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id, votes: votesArray })
+    });
+
+    const data = await res.json();
+    if (res.ok) {
+      alreadySubmitted = true;
+      alert("Votes submitted successfully!");
+
+      // ✅ Hide events and submit button, show logout button
+      eventsDiv.classList.add("hidden");
+      submitBtn.classList.add("hidden");
+      logoutBtn.classList.remove("hidden");
+
+    } else {
+      throw new Error(data.message || "Failed to submit votes");
+    }
+  } catch (err) {
+    console.error("Error submitting votes:", err);
+    alert("Error submitting votes. Please try again.");
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Submit All Votes";
+  }
+}
+
+
+    
+
+    function logout() {
+      sessionStorage.clear();
+      window.location.href = "index.html";
+    }
+
+    // FIX: properly wait for vote status check before loading
+    window.addEventListener("DOMContentLoaded", async () => {
+      const allowed = await checkVoteStatus(user_id);
+      if (allowed) loadEvents();
+    });
+  </script>
+</body>
+</html>
